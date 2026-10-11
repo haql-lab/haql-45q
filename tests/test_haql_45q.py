@@ -415,7 +415,13 @@ class TestInteractiveLicenseActivation(unittest.TestCase):
         return _ctx()
 
     def _token(self, **over) -> str:
+        import secrets
+
         from tests.test_licensing import good_payload, mint
+
+        over.setdefault("prods", ["45q"])
+        over.setdefault("lic_id", secrets.token_hex(16))
+        over.setdefault("nonce", secrets.token_hex(16))
         return mint(good_payload(**over), seed=self.SEED)
 
     def _facility(self) -> str:
@@ -440,7 +446,7 @@ class TestInteractiveLicenseActivation(unittest.TestCase):
             self.assertIn("License saved", output)
             self.assertTrue(default_paths[0].exists())
             self.assertTrue(
-                default_paths[0].read_text(encoding="utf-8").startswith("HAQL1.")
+                default_paths[0].read_text(encoding="utf-8").startswith("HAQL2.")
             )
 
     def test_invalid_key_rejected_and_still_runs(self) -> None:

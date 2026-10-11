@@ -107,8 +107,13 @@ def _write_inspection_bundle(
     return 0
 
 
-def _check_license(licensing, explicit=None, *, force_noninteractive: bool = False
-                   ) -> tuple[bool, str]:
+def _check_license(
+    licensing,
+    explicit=None,
+    *,
+    force_noninteractive: bool = False,
+    device_id: str | None = None,
+) -> tuple[bool, str]:
     """One-off "paste your key" activation on a terminal, else silent.
 
     Mirrors the other haql tools exactly: a first-run interactive user gets the
@@ -116,13 +121,15 @@ def _check_license(licensing, explicit=None, *, force_noninteractive: bool = Fal
     the next run; Enter continues in free evaluation mode. Never prompts when
     stdin is not a terminal, nor under ``--non-interactive``.
     """
-    result = licensing.check(explicit)
+    result = licensing.check(
+        explicit, product="45q", device_id=device_id
+    )
     if result.valid or force_noninteractive or not sys.stdin.isatty():
         return result.valid, result.reason
 
     print(
         "haql-45q: no valid license found ({reason}).\n"
-        "Paste your license key (HAQL1.<payload>.<signature>), or press "
+        "Paste your license key (HAQL2.<payload>.<signature>), or press "
         "Enter to continue in free evaluation mode: ".format(reason=result.reason),
         end="",
         flush=True,
@@ -136,7 +143,9 @@ def _check_license(licensing, explicit=None, *, force_noninteractive: bool = Fal
         print("(free evaluation mode)", flush=True)
         return False, "no license entered; continuing in evaluation mode"
 
-    verified = licensing.verify_token(token)
+    verified = licensing.verify_token(
+        token, product="45q", device_id=device_id
+    )
     if not verified.valid:
         print(f"haql-45q: entered license rejected: {verified.reason}", flush=True)
         return False, f"entered license rejected: {verified.reason}"
@@ -221,7 +230,7 @@ def _cmd_run(args, today: date) -> int:
     try:
         from haql_qc import licensing as qc_lic
 
-        lic = qc_lic.check(None)
+        lic = qc_lic.check(None, product="45q")
         if lic.license is not None:
             audit.config["license"] = {
                 "company": lic.license.company,
@@ -350,9 +359,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--list-rules", action="store_true",
                    help="print the 45Q ruleset and exit")
     p.add_argument("--license-file",
-                   help=("path to a signed HAQL1 license. Defaults to "
+                   help=("path to a signed HAQL2 license. Defaults to "
                          "$HAQL_LICENSE_FILE, then $HAQL_LICENSE, then "
                          "~/.config/haql/license.key."))
+    p.add_argument("--license-device-id",
+                   help=("32-hex device id to present when this license is "
+                         "node-locked or seat-bound (defaults to the machine "
+                         "id)."))
     p.add_argument("--require-license", action="store_true",
                    help=("refuse to run without a valid, unexpired, correctly "
                          "signed license. Exit code 3. Off by default for the "
@@ -394,7 +407,9 @@ def main(argv: list[str] | None = None) -> int:
 
         from haql_qc import licensing
 
-        result = licensing.check(args.license_file)
+        result = licensing.check(
+            args.license_file, product="45q", device_id=args.license_device_id
+        )
         print(_json.dumps(result.summary(), indent=2, sort_keys=True))
         return 0 if result.valid else EXIT_NO_LICENSE
 
@@ -444,11 +459,17 @@ def main(argv: list[str] | None = None) -> int:
         from haql_qc import licensing
 
         valid, _reason = _check_license(
-            licensing, args.license_file,
+            licensing,
+            args.license_file,
             force_noninteractive=args.non_interactive,
+            device_id=args.license_device_id,
         )
         if not valid:
-            r = licensing.check(args.license_file)
+            r = licensing.check(
+                args.license_file,
+                product="45q",
+                device_id=args.license_device_id,
+            )
             return _fail(
                 prog,
                 f"license required and not satisfied: {r.reason}. "
@@ -475,8 +496,10 @@ def main(argv: list[str] | None = None) -> int:
     from haql_qc import licensing as _activation
 
     _valid, _reason = _check_license(
-        _activation, args.license_file,
+        _activation,
+        args.license_file,
         force_noninteractive=args.non_interactive,
+        device_id=args.license_device_id,
     )
     del _reason
 
