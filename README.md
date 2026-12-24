@@ -20,6 +20,34 @@ Four CSV inputs plus a facility JSON, all under one directory:
 | `lab.csv`       | quarterly lab analyses (purity %)                           |
 | `config.json`   | facility identity, reporting year, formation, construction  |
 
+`config.json` carries the facility identity and credit facts.  The fields the
+rules use are:
+
+```json
+{
+  "facility_name": "Example CCS Facility",
+  "operator": "Example Operator LLC",
+  "region": "onshore",
+  "reporting_year": 2023,
+  "storage_formation": "Broom Creek",
+  "construction_start_year": 2020,
+  "placed_in_service_year": 2022,
+  "disposition": "storage",
+  "mva_plan": {
+    "name": "Approved MRV Plan",
+    "description": "Monitoring, verification and accounting scope",
+    "year": 2022,
+    "subpart_rr": true
+  },
+  "subpart_rr_filed": true
+}
+```
+
+`subpart_rr_filed: true` (or a valid ISO `subpart_rr_filed_date`) records that
+the annual Subpart RR report has been submitted.  Without either field, a
+reporting year whose March 31 deadline has passed is reported as an unverified
+filing, not as a positive statement that no report exists.
+
 Outputs:
 
 | file             | role                                   |
@@ -73,6 +101,7 @@ signing of an existing pack: `haql-45q --attest cert-pack.json --sign-key seed.k
 
 ## License
 
-Proprietary. Requires a signed HAQL1 license token (see `--license-status`).
-Free evaluation tier runs unlicensed; distribution builds should pass
-`--require-license`.
+MIT. See [`LICENSE`](LICENSE).
+
+The CLI includes an optional signed license-key activation flow
+(`--license-status`); unlicensed evaluation runs normally.

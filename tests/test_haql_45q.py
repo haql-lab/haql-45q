@@ -177,6 +177,32 @@ class TestRules(unittest.TestCase):
         self.assertEqual(i.context["unaccounted_mt"], 900.0)
         self.assertEqual(i.context["tolerance_mt"], 50.0)
 
+    def test_overdue_report_with_filing_evidence_is_quiet(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = _demo_data(Path(tmp))
+            data.config["reporting_year"] = 2023
+            found = set(ids_of(__import__("haql_45q.rules", fromlist=["run_all"]).run_all(data)))
+            self.assertIn("RQ220_REPORTING_DEADLINE", found)
+            data.config["subpart_rr_filed"] = True
+            found = set(ids_of(__import__("haql_45q.rules", fromlist=["run_all"]).run_all(data)))
+            self.assertNotIn("RQ220_REPORTING_DEADLINE", found)
+
+    def test_overdue_report_with_iso_filing_date_is_quiet(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = _demo_data(Path(tmp))
+            data.config["reporting_year"] = 2023
+            data.config["subpart_rr_filed_date"] = "2024-03-28"
+            found = set(ids_of(__import__("haql_45q.rules", fromlist=["run_all"]).run_all(data)))
+            self.assertNotIn("RQ220_REPORTING_DEADLINE", found)
+
+    def test_no_lab_does_not_duplicate_quarter_findings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            data = _demo_data(Path(tmp))
+            data.lab.rows = []
+            found = ids_of(__import__("haql_45q.rules", fromlist=["run_all"]).run_all(data))
+            self.assertIn("RQ202_NO_LAB", found)
+            self.assertNotIn("RQ203_LAB_COVERAGE", found)
+
     def test_unknown_rule_rejected(self) -> None:
         from haql_45q.rules import run_all
         with tempfile.TemporaryDirectory() as tmp:

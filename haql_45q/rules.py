@@ -359,6 +359,11 @@ def rq203_lab_coverage(ctx: Q45Context) -> Iterable[Issue]:
     yr = _reporting_year(ctx)
     if yr is None:
         return
+    # RQ202 already reports the total absence of lab evidence.  Emitting four
+    # per-quarter RQ203 findings for the same gap would inflate one data gap
+    # into five findings and obscure the material issue.
+    if not ctx.data.lab.rows:
+        return
     for cov in ctx.monitoring.coverage:
         if cov.year != yr:
             continue
@@ -409,10 +414,33 @@ def rq220_reporting_deadline(ctx: Q45Context) -> Iterable[Issue]:
     d = subpart_rr_due(yr)
     if d.days_remaining() >= 0:
         return
+
+    # A public annual report is filing evidence.  Without an explicit field
+    # the tool must not claim a historical report was never filed merely
+    # because today's date is past the deadline.  Accept either a boolean or
+    # an ISO filing/report date; keep the old warning when neither is present.
+    filing = ctx.data.config.get("subpart_rr_filed")
+    filing_date = ctx.data.config.get("subpart_rr_filed_date")
+    filed = filing is True
+    if not filed and filing_date:
+        try:
+            from datetime import date as _date
+            _date.fromisoformat(str(filing_date).strip())
+            filed = True
+        except (TypeError, ValueError):
+            filed = False
+    if filed:
+        return
+
     yield _issue("RQ220_REPORTING_DEADLINE", Severity.MEDIUM,
                  f"Subpart RR annual report for {yr} was due {d.due.isoformat()} "
-                 "and is not filed",
+                 "and no filing evidence is recorded in config",
                  date=str(yr),
+                 expected="subpart_rr_filed: true, or a valid "
+                          "subpart_rr_filed_date (ISO date), once the annual "
+                          "report has been submitted",
+                 suggestion="record the filing evidence in config.json or "
+                            "remove the stale reporting year",
                  context={"deadline": d.due.isoformat(), "note": d.note})
 
 
